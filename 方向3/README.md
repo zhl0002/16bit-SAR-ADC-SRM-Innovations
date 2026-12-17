@@ -210,6 +210,122 @@ writetable(results, 'results.csv')
 
 这里沿用 Zhao 等人的 ALA 电路参数建立行为模型，与方向 1、2 中基于 Huang 原型的工作条件不同。表中数值不能直接替代芯片实测。要判断能否降低 ADC 总功耗，还需要在相同采样率下比较少掉的 CDAC 切换能量和新增的比较器能量，并复核分段电容权重、定点舍入误差和时序裕量。
 
+## ⑥ 如何根据比较器噪声和比较次数确定重构增益 α？
+
+第②节得到的 $3/20$ 是**每增加一次正判决，校正量增加多少个 LSB**。若要比较不同拍数，更方便的量是重构增益 $\alpha$。记 $N$ 为固定门限下的额外比较次数，$K$ 为正判决次数，定义
+
+$$
+Z=\frac{2K-N}{N},\qquad
+\boxed{\hat V_{\mathrm{res}}=\alpha Z\,\mathrm{LSB}}.
+$$
+
+$Z$ 是文献式（10）的归一化输出，范围为 $[-1,1]$。取 $\alpha=1$ 就是直接使用式（10）。取正增益 $\alpha$ 后，数字输出上限为 $\alpha$ LSB，每多一个正判决的步长为 $2\alpha/N$ LSB。由 $T=K-N/2$ 和 $Z=2T/N$ 得到
+
+$$
+\boxed{a=\frac{2\alpha}{N},\qquad \alpha=\frac{N}{2}a}.
+$$
+
+例如，20 拍下 $a=3/20$ 对应 $\alpha=1.5$。若 10 拍时保持同一增益，步长就要改为 $3/10$。这解释了第④节中第 5、6 组的系数为什么不同。
+
+### 从最小均方误差推导通用增益
+
+沿用第②节的对称残差和零失调假设，令 $X=V_{\mathrm{res}}/\mathrm{LSB}$。将归一化均方误差写成关于 $\alpha$ 的二次式。
+
+$$
+J(\alpha)=E[(X-\alpha Z)^2]
+=E[X^2]-2\alpha E[XZ]+\alpha^2 E[Z^2].
+$$
+
+令导数为零，在 $E[Z^2]>0$ 时得到
+
+$$
+\alpha_{\mathrm{opt}}=\frac{E[XZ]}{E[Z^2]}
+=\frac{N}{2}\frac{\operatorname{Cov}(X,K)}{\operatorname{Var}(K)}.
+$$
+
+要看清比较器噪声怎样影响这个比值，先固定一次转换的残差 $X=x$。若额外各拍噪声独立、同分布且高斯，标准差 $\sigma_n$ 以 LSB 为单位，记
+
+$$
+p(x)=\Phi(x/\sigma_n),\qquad
+m(x)=2p(x)-1=\operatorname{erf}\!\left(\frac{x}{\sqrt{2}\sigma_n}\right).
+$$
+
+由 $K\mid X=x\sim\mathrm{Binomial}(N,p(x))$ 得
+
+$$
+E[Z\mid X=x]=m(x),\qquad
+\operatorname{Var}(Z\mid X=x)=\frac{4p(x)[1-p(x)]}{N}
+=\frac{1-m^2(x)}{N}.
+$$
+
+再对常规 SAR 转换后的真实残差分布取平均。令 $A=E_X[Xm(X)]$、$B=E_X[m^2(X)]$，则
+
+$$
+\begin{aligned}
+E[XZ]&=E_X[X\,E[Z\mid X]]=A,\\
+E[Z^2]&=E_X[\operatorname{Var}(Z\mid X)+E[Z\mid X]^2]\\
+&=B+\frac{1-B}{N}.
+\end{aligned}
+$$
+
+代回最优增益公式得到
+
+$$
+\boxed{\alpha_{\mathrm{opt}}=\frac{N A}{1+(N-1)B}
+=\frac{N E_X[Xm(X)]}{1+(N-1)E_X[m^2(X)]}}.
+$$
+
+分母的 $(1-B)/N$ 来自有限次判决的随机波动。同一残差分布和噪声水平下，增加比较次数会减小这一项，因此 10 拍与 20 拍各自的最优增益可以不同。**误差函数和期望只在设计阶段求值**，转换时只需正判决计数和固定系数运算。
+
+### 代入本项目的 ADC 模型
+
+在 0.9 LSB RMS 下，沿用第②节的 200 万次常规 SAR 转换，得到 $A=0.63093628$、$B=0.39163571$。取 $N=20$，
+
+$$
+\alpha_{\mathrm{opt}}=\frac{20\times0.63093628}{1+19\times0.39163571}
+\approx1.49491864,\qquad
+a_*=\frac{2\alpha_{\mathrm{opt}}}{20}\approx0.149491864.
+$$
+
+将 $\alpha_{\mathrm{opt}}$ 近似为 $1.5$，就得到第②节的实现式
+
+$$
+\hat V_{\mathrm{res}}=1.5\,\frac{2K-20}{20}\,\mathrm{LSB}
+=\boxed{\frac{3K-30}{20}\,\mathrm{LSB}}.
+$$
+
+下表每个噪声点都重新模拟 200 万次常规 SAR 转换，让常规 SAR 和额外判决使用同一档噪声。每列分别求最优值，便于设计者选择工作点。
+
+| 比较器噪声（LSB RMS） | 10 拍最优增益 | 20 拍最优增益 | 20 拍最优斜率（LSB/次） |
+|---:|---:|---:|---:|
+| 0.6 | 1.0474 | 1.1036 | 0.11036 |
+| 0.8 | 1.2793 | 1.3646 | 0.13646 |
+| **0.9** | **1.3944** | **1.4949** | **0.14949** |
+| 1.0 | 1.5087 | 1.6247 | 0.16247 |
+| 1.2 | 1.7356 | 1.8834 | 0.18834 |
+
+第④节为比较拍数的影响，把两组增益都固定为 1.5。若专门为 0.9 LSB、10 拍的 ADC 设计，则取 $\alpha_{\mathrm{opt}}\approx1.3944$，对应 $a_*\approx0.278884$。两者的设计目标不同。
+
+在本模型的这五个 20 拍数据点上，经验式 $\alpha\approx1.3\sigma_n+0.325$ 与计算值的绝对偏差均小于 0.002。该近似只适合在这里做初估。更换 CDAC 权重、冗余结构或比较次数后，需重新计算。
+
+### 如何给另一颗 SAR ADC 选系数？
+
+1. **取得本机残差**。从电路仿真或标定中取得常规 SAR 结束时、额外比较开始前的残差样本。按该设计的 LSB 归一化，保留目标输入分布的权重。即使比较器噪声相同，不同 ADC 的残差分布也会改变 $A$ 和 $B$。
+2. **离线求增益**。对称、零失调且额外判决噪声独立高斯时，可用下面的 MATLAB 代码。这里 `x` 是归一化残差样本向量，`sigma_n` 是额外比较器的噪声标准差，`N` 是额外拍数。
+
+~~~matlab
+x = x(:);
+m = erf(x ./ (sqrt(2) * sigma_n));
+A = mean(x .* m);
+B = mean(m.^2);
+alpha = N*A / (1 + (N-1)*B);
+a = 2*alpha / N;
+b = -alpha;             % X_hat = a*K + b
+~~~
+
+3. **验证固定系数**。用独立样本测试量化系数后的 MSE 和 SNDR。若已有同一转换的真实残差与计数对 $(X_i,K_i)$，还可直接用 $\sum_i X_i Z_i/\sum_i Z_i^2$ 拟合过原点的增益，避免假设高斯噪声。若均值有偏，应按第②节同时估计斜率与截距。
+4. **覆盖多个工况**。若工艺、电源、温度变化后仍需共用一个系数，可在设计阶段按各工况 $c$ 的残差和判决样本求解 $\alpha_{\mathrm{robust}}=\arg\min_\alpha\max_c E_c[(X-\alpha Z)^2]$，再检查实际噪声变化和时序。该准则最小化最坏工况的 MSE，与第④节的归一化漂移指标不同。现有六组对照仍使用原先的系数。
+
 ## 参考文献
 
 Qiwei Zhao et al., [A 16-bit 1-MS/s SAR ADC With Asynchronous LSB Averaging Achieving 95.1-dB SNDR and 98.1-dB DR](https://doi.org/10.1109/TCSI.2024.3404493), *IEEE Transactions on Circuits and Systems I: Regular Papers*, vol. 71, no. 12, 2024。式（10）、式（11）和图 4 给出原始 ALA 的估计方法与翻转机制，式（23）讨论噪声变化敏感性。本方向的固定增益及对照数据来自上述推导和配套脚本。
