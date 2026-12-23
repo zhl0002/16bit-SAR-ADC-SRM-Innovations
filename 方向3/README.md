@@ -1,6 +1,8 @@
-# 方向 3｜固定 CDAC 的 LMMSE 残差估计与完整 ALA 的比较
+# 取消 ALA 线性搜索的固定增益 LMMSE 残差估计
 
 [浏览 Huang 5 MS/s MATLAB 工程](Huang_5MS_ALA/) · [下载 Huang 工程 ZIP](https://raw.githubusercontent.com/zhl0002/16bit-SAR-ADC-SRM-Innovations/main/%E6%96%B9%E5%90%913/Huang_5MS_ALA.zip) · [非理想模型与统计口径](Huang_5MS_ALA/MODEL.md)
+
+[Zhao 1 MS/s 无搜索实验、结果图与工程下载](Zhao_fixed_formulas/) · [1.5 LSB 下的 (k−9)/4](Zhao_fixed_formulas/ALA_k9_div4/) · [(2k−20)/10 的 10 次与 20 次比较](Zhao_fixed_formulas/ALA_nine/)
 
 本方向研究固定 CDAC 后如何从比较器判决计数估计残差，以及取消线性搜索对 SNDR 和比较次数的影响。两个行为模型的 LSB 定义、噪声相关性及非理想因素不同，性能差值均在各自模型内计算。
 
