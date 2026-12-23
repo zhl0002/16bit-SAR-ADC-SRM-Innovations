@@ -1,4 +1,4 @@
-# 方向 3｜基于统计残差估计的高精度 SAR ADC 降噪算法研究
+# 方向 3｜固定 CDAC 的 LMMSE 残差估计与完整 ALA 的比较
 
 [浏览 Huang 5 MS/s MATLAB 工程](Huang_5MS_ALA/) · [下载 Huang 工程 ZIP](https://raw.githubusercontent.com/zhl0002/16bit-SAR-ADC-SRM-Innovations/main/%E6%96%B9%E5%90%913/Huang_5MS_ALA.zip) · [非理想模型与统计口径](Huang_5MS_ALA/MODEL.md)
 
